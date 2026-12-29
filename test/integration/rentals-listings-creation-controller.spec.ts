@@ -144,7 +144,7 @@ test("when creating a rental listing through the API", function ({ components, s
     })
 
     it("should not reach the rentals component", () => {
-      expect(components.rentals.createRentalListing).not.toHaveBeenCalled()
+      expect(stubComponents.marketplaceSubgraph.query).not.toHaveBeenCalled()
     })
   })
 
