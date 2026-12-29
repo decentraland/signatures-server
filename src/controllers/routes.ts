@@ -9,6 +9,10 @@ import {
   getRentalsListingsHandler,
   getRentalListingsPricesHandler
 } from "./handlers/rentals-handlers"
+import { declaresCommsHandshakeIntent } from "../logic/signed-fetch-metadata"
+
+// Built once: the predicate refuses a non-canonical signer rather than folding it, so it is safe to reuse.
+const refuseSceneSigner = authorizationMiddleware.rejectIfSigner("decentraland-kernel-scene")
 
 // We return the entire router because it will be easier to test than a whole server
 export async function setupRouter(
@@ -23,10 +27,12 @@ export async function setupRouter(
     authorizationMiddleware.wellKnownComponents({
       optional: false,
       expiration: 5 * 60 * 1000, // 5 minutes
-      // Listings are created by the wallet owner, never by a scene acting on their behalf. The
-      // predicate refuses a non-canonical signer rather than folding it, so a re-spelled value
-      // cannot read as absent and slip past the gate, and it runs before signature verification.
-      metadataValidator: authorizationMiddleware.rejectIfSigner("decentraland-kernel-scene"),
+      // Listings are created by the wallet owner, never by a scene acting on their behalf, and never
+      // under the explorer's ambient comms-handshake intent, which the wallet owner's own client does
+      // not send here. Both are refused before signature verification; like `rejectIfSigner`, the
+      // intent check folds key and value so a re-spelled value cannot read as absent and slip past.
+      metadataValidator: (metadata) =>
+        refuseSceneSigner(metadata) && !declaresCommsHandshakeIntent(metadata),
     }),
     components.schemaValidator.withSchemaValidatorMiddleware(RentalListingCreation.schema),
     rentalsListingsCreationHandler
