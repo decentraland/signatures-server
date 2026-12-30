@@ -119,6 +119,35 @@ test("when creating a rental listing through the API", function ({ components, s
     })
   })
 
+  describe("and the request carries the explorer comms-handshake intent", () => {
+    let response: Response
+
+    // Refused alongside the scene signer: this route never reads `intent`, so the handshake value the
+    // wallet owner's own client does not send must not pass where a scene signer would not.
+    beforeEach(async () => {
+      response = await components.localFetch.fetch(PATH, {
+        method: "POST",
+        identity,
+        metadata: { signer: "dcl:explorer", intent: "dcl:explorer:comms-handshake" },
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(listing),
+      })
+    })
+
+    it("should respond with a 400 rejecting the metadata before the signature is verified", async () => {
+      expect(response.status).toBe(StatusCode.BAD_REQUEST)
+      // The metadata is echoed back truncated at 64 characters, so match the prefix.
+      await expect(response.json()).resolves.toEqual({
+        ok: false,
+        message: expect.stringMatching(/^Invalid metadata content: /),
+      })
+    })
+
+    it("should not reach the rentals component", () => {
+      expect(stubComponents.marketplaceSubgraph.query).not.toHaveBeenCalled()
+    })
+  })
+
   describe("and the scene signer is signed but a mixed-case spelling is delivered", () => {
     let response: Response
 
